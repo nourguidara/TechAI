@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     max_tool_retries: int = Field(default=2, ge=0, le=2)
     scraping_request_delay: float = Field(default=2, ge=2)
     scraping_max_pages: int = Field(default=20, ge=1, le=100)
+    # Optional DNS servers for scraper HTTP clients; empty keeps the system resolver.
+    scraping_dns_servers: str = ''
     offer_max_age_hours: int = 48
     input_cost_per_million: float | None = None
     output_cost_per_million: float | None = None

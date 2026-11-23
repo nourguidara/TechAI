@@ -8,18 +8,35 @@ from sqlalchemy import select, or_, and_
 from backend.config import settings
 from backend.database import Session,init_db
 from backend.models import Product,Offer,now
-from scraping import mytek,tunisianet,spacenet
-from scraping.parser import parse_product
+from scraping import mytek,tunisianet,spacenet,electrohadjkacem
+from backend.categories import CATEGORIES
 
+SOURCES={'mytek':mytek,'spacenet':spacenet,'electrohadjkacem':electrohadjkacem}
 USER_AGENT='TechStockAcademicBot/1.0'
+DNS_SERVERS=settings.scraping_dns_servers.strip()
 FETCH=dict(timeout=25,impersonate=None,stealthy_headers=False,headers={'User-Agent':USER_AGENT},follow_redirects=False,retries=0)
+FETCH_WITH_DNS=FETCH|({'dns':DNS_SERVERS} if DNS_SERVERS else {})
+
+class DnsSession(FetcherSession):
+    """FetcherSession that applies the optional scraper DNS resolver."""
+    async def __aenter__(self):
+        client=await super().__aenter__()
+        if DNS_SERVERS and getattr(client,'_async_curl_session',None) is not None:
+            client._async_curl_session.dns=DNS_SERVERS
+        return client
+
+PRODUCT_FIELDS=('brand','processor','ram_gb','storage_gb','storage_type','screen_size','operating_system')
 
 def save(record):
+    known={key:record.specifications.get(key) for key in PRODUCT_FIELDS}
     with Session.begin() as db:
         p=db.scalar(select(Product).where(Product.signature==record.signature))
         if p is None:
             p=Product(signature=record.signature,name=record.name,category=record.category,model=record.model,
-                raw_specifications=record.raw,**record.specifications); db.add(p); db.flush()
+                raw_specifications=record.raw,**known); db.add(p); db.flush()
+        else:
+            p.name=record.name; p.model=record.model; p.category=record.category
+            for key,value in known.items(): setattr(p,key,value)
         o=db.scalar(select(Offer).where(or_(Offer.product_url==record.url,and_(Offer.supplier_name==record.supplier,Offer.supplier_product_id==record.source_id))))
         inserted=o is None
         if o is None:
@@ -27,7 +44,7 @@ def save(record):
                 price_tnd=record.price,stock_status=record.stock_status); db.add(o)
         o.product_url=record.url; o.product_id=p.id; o.price_tnd=record.price; o.stock_status=record.stock_status
         o.available_quantity=record.available_quantity; o.image_url=record.image; o.scraped_at=now()
-        p.raw_specifications=record.raw; p.name=record.name
+        p.raw_specifications=record.raw
     return 'inserted' if inserted else 'updated'
 
 class CatalogSpider(Spider):
@@ -45,7 +62,7 @@ class CatalogSpider(Spider):
         self.report=dict(retailer=source.__name__.split('.')[-1],category=category,pages_visited=0,products_discovered=0,
             products_extracted=0,inserted=0,updated=0,errors=[],skipped_by_robots=0)
         super().__init__()
-    def configure_sessions(self,manager): manager.add('default',FetcherSession(**FETCH))
+    def configure_sessions(self,manager): manager.add('default',DnsSession(**FETCH))
     def allowed(self,url):
         return urlsplit(url).hostname in self.allowed_domains and self.rules.can_fetch(url,USER_AGENT)
     async def is_blocked(self,response):
@@ -57,14 +74,14 @@ class CatalogSpider(Spider):
     async def parse(self,response):
         self.report['pages_visited']+=1; self.category_pages+=1
         if self.halted or response.status!=200: return
-        for link in response.css('a.product-thumbnail::attr(href), a.product-item-link::attr(href), h2.product-title a::attr(href)').getall():
+        for link in response.css(self.source.PRODUCT_LINKS).getall():
             url=urljoin(response.url,link)
             if url in self.seen or len(self.seen)>=self.limit: continue
             if not self.allowed(url): self.report['skipped_by_robots']+=1; continue
             self.seen.add(url); self.report['products_discovered']+=1
             yield response.follow(url,callback=self.parse_product)
-        if len(self.seen)<self.limit and self.category_pages<settings.scraping_max_pages:
-            link=response.css('a.next::attr(href), a.action.next::attr(href), link[rel="next"]::attr(href)').get()
+        if self.source.NEXT_LINKS and len(self.seen)<self.limit and self.category_pages<settings.scraping_max_pages:
+            link=response.css(self.source.NEXT_LINKS).get()
             if link:
                 url=urljoin(response.url,link)
                 if self.allowed(url): yield response.follow(url,callback=self.parse)
@@ -73,7 +90,7 @@ class CatalogSpider(Spider):
         self.report['pages_visited']+=1
         if self.halted or response.status!=200: return
         try:
-            record=parse_product(response,response.url,self.category,self.report['retailer'])
+            record=self.source.PARSER(response,response.url,self.category,self.report['retailer'])
             kind=save(record); self.report[kind]+=1; self.report['products_extracted']+=1
             yield dict(url=record.url,price=str(record.price))
         except Exception as exc:
@@ -84,8 +101,10 @@ def refresh(retailer='spacenet',category=None,limit=34):
     if retailer=='tunisianet':
         reports=[dict(retailer=retailer,category=category or 'all',products_extracted=0,errors=['Collection disabled: terms Article 9 prohibits catalog reproduction; obtain retailer permission.'])]
     else:
-        source={'mytek':mytek,'spacenet':spacenet}[retailer]
-        r=Fetcher.get(source.ROOT+'/robots.txt',**FETCH)
+        source=SOURCES[retailer]
+        if category and category not in source.CATEGORIES:
+            raise ValueError(f'{retailer} has no {category} category; available: '+', '.join(source.CATEGORIES))
+        r=Fetcher.get(source.ROOT+'/robots.txt',**FETCH_WITH_DNS)
         if r.status!=200: raise RuntimeError('robots_unavailable_fail_closed')
         rules=Protego.parse(r.body.decode('utf-8',errors='replace'))
         delay=max(settings.scraping_request_delay,float(rules.crawl_delay(USER_AGENT) or 0),10 if retailer=='spacenet' else 2)
@@ -109,8 +128,11 @@ def refresh(retailer='spacenet',category=None,limit=34):
     return reports
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('--retailer',choices=['spacenet','mytek','tunisianet'],default='spacenet')
-    p.add_argument('--category',choices=['laptop','desktop','tablet']); p.add_argument('--limit',type=int,default=34)
+    p=argparse.ArgumentParser(); p.add_argument('--retailer',choices=['spacenet','mytek','tunisianet','electrohadjkacem'],default='spacenet')
+    p.add_argument('--category',choices=CATEGORIES); p.add_argument('--limit',type=int,default=34)
     a=p.parse_args()
     if not 1<=a.limit<=200: p.error('limit must be between 1 and 200 per category')
-    print(json.dumps(refresh(a.retailer,a.category,a.limit),indent=2))
+    try:
+        print(json.dumps(refresh(a.retailer,a.category,a.limit),indent=2))
+    except (ValueError,RuntimeError) as exc:
+        p.error(str(exc))

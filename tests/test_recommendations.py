@@ -54,3 +54,22 @@ def test_descriptions_and_names_cannot_change_ranking():
 def test_quantity_defaults_and_budget_is_not_invented():
     r=Requirements(intended_use=['programming'])
     assert r.quantity==1 and r.budget is None
+
+
+def test_appliance_policy_uses_price_headroom_and_listed_details():
+    from backend.services.ranking import rank
+    base=dict(name='Fridge',category='refrigerator',processor=None,ram_gb=None,storage_gb=None,
+        storage_type=None,screen_size=None,operating_system=None,supplier='electrohadjkacem',
+        stock_status='in_stock',available_quantity=None,image_url=None,scraped_at='2026-11-23T00:00:00',
+        is_demo=False)
+    offers=[
+        dict(base,id=1,brand='Brandt',model='B1',price_tnd='2100.000',
+             product_url='https://electrohadjkacem.com/products/b1',specifications={'capacity_liters':519}),
+        dict(base,id=2,brand='Focus',model=None,price_tnd='1800.000',
+             product_url='https://electrohadjkacem.com/products/f2',specifications={}),
+    ]
+    result=rank(offers,Requirements(category='refrigerator',budget='3000'))
+    assert result[0]['scoring_version']=='appliance-fit-v1'
+    assert result[0]['id']==1
+    assert result[1]['label']
+    assert any('not an efficiency' in t for t in result[0]['limitations'])

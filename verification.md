@@ -62,6 +62,16 @@ The scraper's ten-second delay makes a full 102-offer attempt take roughly 20 mi
 - UI pages render under AppTest; API tests exercise the selection/approval actions. A manual visual/modal browser review of populated recommendation cards remains outstanding.
 - Scoring is a deterministic resource heuristic. GPU/VRAM, CPU benchmarks, weight, battery and stylus compatibility are not available. Soft text is disclosed rather than silently treated as verified. Budget revisions and changes after selection require a new request.
 
+## Appliance source addition - 23 November 2026
+
+- Source-policy check: Graiet robots blocks AI crawlers; Zoom Informatique terms Article 10 restricts reproduction; Mytek returns 403; Tunisianet prohibits catalogue reproduction; wiki.tn serves a Cloudflare challenge; electrotounes.tn resets TLS. None were bypassed.
+- Electro Hadj Kacem robots allows generic crawling and publishes `ai-train=no,use=reference`; terms do not prohibit catalogue consultation. Collector uses a two-second interval and only stores listed product facts for runtime reference.
+- Live collection: **105 offers** (24 refrigerators, 24 washing machines, 24 dishwashers, 24 air conditioners, 9 cookers); 69 in stock, 105 with model, 96 with brand, 73 with at least one structured appliance detail. Zero extraction errors.
+- Export: `data/export/offers.json` and `data/export/offers.csv`; 105 unique records, price range 95-5479 TND.
+- API workflow: a structured refrigerator request returned four `appliance-fit-v1` recommendations; selection created an immutable proposal and rejection left no order. The running UI/API loaded the new categories.
+- Full pytest after the change: **74 passed, 1 opt-in live test skipped**.
+- Environment note: this host's system resolver intermittently timed out for `curl_cffi`; `SCRAPING_DNS_SERVERS=1.1.1.1` is set locally and optional (empty by default in `.env.example`).
+
 ## Separate repository-publication check - 16 November 2026
 
 A clean copy of the intended publication files was configured from .env.example with new databases, using the installed Python 3.11 environment. Imports, 16 FastAPI routes, table initialization and demo seeding passed. Full pytest: 71 passed, 1 skipped; trajectory evaluation: 62/62; ranking policy: 9/9. The isolated local-SMTP purchase created one order and captured one email with duplicate prevention. pip check found no broken requirements. No existing application database or .env was modified. No real Gmail or OpenAI requests were sent. Fresh network dependency installation was not repeated. Separate measured results: docs/publication-checks.json; historical figures above remain unchanged.

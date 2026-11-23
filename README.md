@@ -1,6 +1,6 @@
 # TechStock AI
 
-Intelligent IT procurement for Tunisia, built for CS496 Project 3 - The Operator.
+Intelligent IT and appliance procurement for Tunisia, built for CS496 Project 3 - The Operator.
 Streamlit -> FastAPI -> LangGraph -> official MCP Python SDK -> SQLite.
 Scrapling runs independently and collects retailer offers. Orders are internal sandbox records; no retailer checkout or payment exists.
 
@@ -71,6 +71,20 @@ python -m scraping.refresh_catalog --retailer spacenet --limit 34
 
 The limit is **per category** (up to 102 offers across laptops, desktops and tablets). The scraper waits at least ten seconds between Spacenet requests. A complete run takes roughly 20 minutes, subject to network conditions. For a short run use `--category laptop --limit 3`. Re-running updates existing offers rather than duplicating them.
 
+Major appliances are collected from Electro Hadj Kacem:
+
+```bash
+python -m scraping.refresh_catalog --retailer electrohadjkacem --limit 24
+```
+
+Categories are `refrigerator`, `washing_machine`, `dishwasher`, `air_conditioner` and `cooker`. The collector waits at least two seconds between requests, follows the site's `Content-Signal: ai-train=no,use=reference`, and only stores listed product facts for runtime recommendations. Exported JSON and CSV:
+
+```bash
+python scripts/export_catalog.py --supplier electrohadjkacem --no-demo
+```
+
+The files are written to `data/export/offers.json` and `data/export/offers.csv` (gitignored).
+
 The UI catalog shows real records by default. Prices are observations with timestamps, not current retailer quotations. Unpublished stock quantities remain null. Freshness is limited to 48 hours for proposals and rechecked on order creation.
 
 For a separately labeled offline demonstration:
@@ -81,7 +95,7 @@ python -m sandbox.seed
 
 This creates three explicitly marked DEMO offers; it does not claim they were scraped. Evaluation fixtures use a separate database. Do not run the seeder if you want a real-data-only development catalog.
 
-In the AI Assistant, enter English or French requests, e.g. `Je veux 2 PC portables Lenovo, 16 Go RAM, SSD 512 Go, budget total 6000 TND.`
+In the AI Assistant, enter English or French requests, e.g. `Je veux 2 PC portables Lenovo, 16 Go RAM, SSD 512 Go, budget total 6000 TND.` or `Un réfrigérateur Samsung NoFrost, budget 3500 TND.`
 If OpenAI credits are unavailable, expand **Structured request - no OpenAI credits required**. This is explicit manual input, not a simulated AI response. It runs the same comparison, budget, interrupt, approval, order, and notification workflow.
 Review the best recommendation and alternatives, select a product and quantity, then separately review the exact proposal, total, budget, and recipient. Confirm or reject. Selection does not approve a purchase. A confirmation dialog appears only after the database commit. Purchase history and monitoring are scoped to your browser session.
 
@@ -90,9 +104,11 @@ Review the best recommendation and alternatives, select a product and quantity, 
 - **Spacenet:** public terms and robots inspected; normal HTTP access and structured metadata verified. Ten-second minimum crawl interval, no login or bypass. Category pagination and individual product pages are followed.
 - **Mytek:** robots fetched; its category request returned HTTP 403. No bypass attempted. `--retailer mytek` can check normal access later and stops on blocks. Product parsing remains unverified against live Mytek product HTML.
 - **Tunisianet:** public terms Article 9 prohibit reproduction of the catalog. Bulk collection is disabled. The command reports this limitation; obtain retailer permission before changing the policy.
+- **Electro Hadj Kacem:** robots allows generic crawling and publishes `Content-Signal: search=yes,ai-train=no,use=reference`; terms do not prohibit catalogue consultation. Collection is limited to listed product facts for runtime reference, with a two-second minimum interval. Product pages expose schema.org `Product` metadata.
+- **Not used:** Graiet blocks AI crawlers (`GPTBot`, `ClaudeBot`) in robots.txt; Zoom Informatique terms Article 10 reserve reproduction beyond private use; wiki.tn serves a Cloudflare challenge; electrotounes.tn resets TLS/redirects to an unrelated domain.
 - No fabricated products are inserted to meet a collection target. `data/scrape-*.json` contains run statistics, and `eval/catalog-verification.json` contains delivery-time database counts when available.
 
-Sources: [Spacenet terms](https://spacenet.tn/content/3-terms-and-conditions-of-use), [Spacenet robots](https://spacenet.tn/robots.txt), [Mytek robots](https://www.mytek.tn/robots.txt), [Tunisianet terms](https://www.tunisianet.com.tn/content/3-conditions-generales-de-ventes).
+Sources: [Spacenet terms](https://spacenet.tn/content/3-terms-and-conditions-of-use), [Spacenet robots](https://spacenet.tn/robots.txt), [Mytek robots](https://www.mytek.tn/robots.txt), [Tunisianet terms](https://www.tunisianet.com.tn/content/3-conditions-generales-de-ventes), [Electro Hadj Kacem robots](https://electrohadjkacem.com/robots.txt), [Electro Hadj Kacem terms](https://electrohadjkacem.com/terms-conditions).
 
 ## Architecture and workflow
 
@@ -119,7 +135,9 @@ English/French extraction distinguishes intended use, supported priorities, hard
 
 `backend/services/ranking.py` implements versioned `resource-fit-v1`. After category, hard specification, stock, freshness and total-budget filtering, it normalizes relative weights across RAM, storage, SSD presence, processor information, completeness, budget headroom, resource-per-price value and preferred brand. RAM credit saturates at 32 GB and storage at 1024 GB; these are scoring caps, not inferred requirements. Processor presence earns information credit only. Unknown fields earn no positive credit. Headroom is 1 minus total/budget; value is the capped mean RAM/storage/SSD credit divided by total/budget. Each component and total estimate are available in typed API output, not displayed as a performance rating.
 
-Programming emphasizes RAM; ML emphasizes RAM/storage; gaming and editing emphasize storage/resources but cannot establish performance without GPU/VRAM and benchmarks. Study/notes emphasize price and budget headroom. Multi-use weights are averaged; each supported explicit priority adds 20 relative weight units. Full base/profile weights are in the small policy module. Portability, battery and graphics priorities produce explicit unknown-data caveats; screen size does not imply portability. Free-text preferences are disclosed as unverified. This is a transparent heuristic, not an empirically validated buying model.
+Programming emphasizes RAM; ML emphasizes RAM/storage; gaming and editing emphasize storage/resources but cannot establish performance without GPU/VRAM and benchmarks. Study/notes emphasize price and budget headroom. Multi-use weights are averaged; each supported explicit priority adds 20 relative weight units.
+
+Appliance categories use a separate `appliance-fit-v1` policy: price and budget headroom, completeness of listed brand/model/capacity/energy details, and an explicit preferred brand. Capacity, energy class, place settings, burners and dimensions are shown only when published. No efficiency, reliability or performance benchmark is claimed. IT-only fields are cleared for appliance offers. Full base/profile weights are in the small policy module. Portability, battery and graphics priorities produce explicit unknown-data caveats; screen size does not imply portability. Free-text preferences are disclosed as unverified. This is a transparent heuristic, not an empirically validated buying model.
 
 One best option and up to three alternatives show concrete price, memory, storage, brand, processor or supplier tradeoffs. Example **synthetic** programming fixtures with a 5000 TND budget: best Lenovo 32 GB/512 GB SSD at 2200 TND; Acer 16 GB/1 TB SSD at 2200 TND offers more storage and less RAM; a lower-priced Lenovo 16 GB/512 GB SSD at 1500 TND leaves more budget. No CPU-speed or gaming-FPS claim follows.
 

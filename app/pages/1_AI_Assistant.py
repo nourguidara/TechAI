@@ -1,13 +1,14 @@
 from decimal import Decimal
 import streamlit as st
 from app.ui import setup,api,product
+from backend.categories import CATEGORIES,CATEGORY_LABELS
 setup('AI Procurement Assistant')
 st.caption('Describe your needs in English or French and include a total budget. Quantity defaults to one.')
 email=st.text_input('Confirmation email',value='student@example.com')
 with st.expander('Structured request - no OpenAI credits required'):
     st.caption('Manual input using the same recommendation, selection and approval safeguards.')
     with st.form('structured'):
-        cat=st.selectbox('Equipment category',['laptop','desktop','tablet'])
+        cat=st.selectbox('Equipment category',list(CATEGORIES),format_func=CATEGORY_LABELS.get)
         use=st.multiselect('Intended use',['general','programming','machine_learning','gaming','study','notes','media','video_editing','work'])
         priorities=st.multiselect('Priorities',['ram','storage','value','budget_headroom','data_confidence','portability','battery','graphics'])
         qty=st.number_input('Requested quantity',1,100,1)

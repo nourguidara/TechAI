@@ -1,12 +1,13 @@
 from decimal import Decimal
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, EmailStr
+from backend.categories import Category
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
 class Requirements(StrictModel):
-    category: Literal['laptop','desktop','tablet'] | None = None
+    category: Category | None = None
     quantity: int | None = Field(default=1, ge=1, le=100)
     brands: list[str] = Field(default_factory=list, max_length=20)
     min_ram: int | None = Field(default=None, ge=0, le=1024)
@@ -61,7 +62,7 @@ class StructuredInput(StrictModel):
 class OfferOutput(StrictModel):
     id: int
     name: str
-    category: Literal['laptop','desktop','tablet']
+    category: Category
     brand: str | None
     model: str | None
     processor: str | None
@@ -78,6 +79,7 @@ class OfferOutput(StrictModel):
     image_url: str | None
     scraped_at: str
     is_demo: bool
+    specifications: dict = Field(default_factory=dict)
 
 class ComparisonOutput(OfferOutput):
     total_tnd: str

@@ -23,6 +23,7 @@ __pycache__/
 # Generated data and emails
 data/mail/
 data/scrape-*.json
+data/export/
 
 # Logs and temporary files
 *.log

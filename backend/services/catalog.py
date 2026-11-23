@@ -7,7 +7,8 @@ from backend.models import Offer, now
 from backend.config import settings
 from backend.schemas import Requirements
 
-HOSTS = {'www.tunisianet.com.tn','www.mytek.tn','spacenet.tn'}
+HOSTS = {'www.tunisianet.com.tn','www.mytek.tn','spacenet.tn',
+         'electrohadjkacem.com','www.electrohadjkacem.com','cdn.electrohadjkacem.com'}
 def safe_url(url: str | None, demo=False):
     if not url: return None
     try:
@@ -19,6 +20,12 @@ def safe_url(url: str | None, demo=False):
         return None
     return url
 
+def merged_specifications(product):
+    raw = product.raw_specifications or {}
+    merged = dict(raw.get('attributes') or {})
+    merged.update({k:v for k,v in (raw.get('specifications') or {}).items() if v is not None})
+    return merged
+
 def serialize(o):
     p = o.product
     return dict(id=o.id, name=p.name, category=p.category, brand=p.brand, model=p.model,
@@ -26,7 +33,8 @@ def serialize(o):
         screen_size=p.screen_size, operating_system=p.operating_system,
         supplier=o.supplier_name, price_tnd=str(o.price_tnd), stock_status=o.stock_status,
         available_quantity=o.available_quantity, product_url=safe_url(o.product_url),
-        image_url=safe_url(o.image_url), scraped_at=o.scraped_at.isoformat(), is_demo=o.is_demo)
+        image_url=safe_url(o.image_url), scraped_at=o.scraped_at.isoformat(), is_demo=o.is_demo,
+        specifications=merged_specifications(p))
 
 def matches(o, r: Requirements):
     p = o.product

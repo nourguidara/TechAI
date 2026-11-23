@@ -1,8 +1,12 @@
 EXTRACT = """Extract consumer technology shopping requirements from English or French.
 Later user statements amend earlier requests. Default quantity to 1 for an individual
 shopper unless explicitly stated. Never invent a budget; return null if absent.
-Infer category only from clear device language (laptop/PC portable, desktop/tower/PC de
-bureau, tablet/tablette). If ambiguous, return null and let the application clarify.
+Infer category only from clear product language: laptop/PC portable, desktop/tower/PC de
+bureau, tablet/tablette, refrigerator/réfrigérateur/fridge, washing_machine/lave-linge/
+machine à laver, dishwasher/lave-vaisselle, air_conditioner/climatiseur/clim,
+cooker/cuisinière. For appliances, record brand, capacity, energy class or dimensions
+only when explicitly stated, and use intended_use general unless a clear use is given.
+If the category is ambiguous, return null and let the application clarify.
 Use intended_use for programming/Python, machine_learning, gaming, study/university,
 notes, media/lectures, video_editing or work. These are uses, not hardware guarantees.
 Separate explicit HARD constraints (minimum RAM/storage, required brands, processor,
