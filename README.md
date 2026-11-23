@@ -1,14 +1,14 @@
 # TechStock AI
 
 Intelligent IT and appliance procurement for Tunisia, built for CS496 Project 3 - The Operator.
-Streamlit -> FastAPI -> LangGraph -> official MCP Python SDK -> SQLite.
+React -> FastAPI -> LangGraph -> official MCP Python SDK -> SQLite.
 Scrapling runs independently and collects retailer offers. Orders are internal sandbox records; no retailer checkout or payment exists.
 
 ## First-time setup (Windows)
 
 Academic context: **CS496 Project 3 - The Operator**. Orders are simulated internal records, never real retailer purchases or payments. Local email mode captures messages; optional real SMTP sends actual email but still does not buy products.
 
-Prerequisites: Git, **Python 3.11** on PATH, PowerShell, internet access to install pinned dependencies, and free localhost ports 8000, 8501 and 1025. No private database, retailer access, OpenAI key or Gmail account is needed for the first demo.
+Prerequisites: Git, **Python 3.11** on PATH, **Node.js 20+** with npm, PowerShell, internet access to install pinned dependencies, and free localhost ports 8000, 5173 and 1025. No private database, retailer access, OpenAI key or Gmail account is needed for the first demo.
 
 ```powershell
 git clone https://github.com/nourguidara/TechAI.git
@@ -20,24 +20,30 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 python -c "from backend.database import init_db; init_db()"
 python -m sandbox.seed
-python scripts/run.py
+cd frontend
+npm install
+cd ..
+python scripts/run_web.py
 ```
 
-Only copy `.env.example` on first setup; preserve an existing `.env`. If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` instead of `python` in subsequent commands. The optional helper `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1` creates the environment, installs dependencies and initializes tables; it preserves an existing `.env` and does not seed automatically. Run commands from the repository root.
+Only copy `.env.example` on first setup; preserve an existing `.env`. If PowerShell blocks activation, use `.\.venv\Scripts\python.exe` instead of `python` in subsequent commands. The optional helper `powershell -ExecutionPolicy Bypass -File scripts/setup.ps1` creates the Python environment, installs Python dependencies and initializes tables; it preserves an existing `.env` and does not seed automatically. Run the `npm install` step once for the React interface.
 
-Open **http://127.0.0.1:8501** for Streamlit, **http://127.0.0.1:8000/docs** for FastAPI Swagger, or **http://127.0.0.1:8000/health** for API health. Stop the launcher with Ctrl+C. Sandbox mode starts local SMTP and enforces 127.0.0.1:1025; `.eml` messages appear in `data/mail/`. Real mode never starts this capture service and preserves SMTP_HOST/PORT.
+Open **http://127.0.0.1:5173** for the React interface, **http://127.0.0.1:8000/docs** for FastAPI Swagger, or **http://127.0.0.1:8000/health** for API health. Stop the launcher with Ctrl+C. If port 8000 is already in use, set `API_PORT=8010` in `.env`; the launcher passes the same port to the front end. Sandbox mode starts local SMTP and enforces 127.0.0.1:1025; `.eml` messages appear in `data/mail/`. Real mode never starts this capture service and preserves SMTP_HOST/PORT.
 
-For the first purchase, open AI Assistant, expand **Structured request - no OpenAI credits required**, choose laptop, quantity 1, budget 3000 TND and a test address such as student@example.com. Find recommendations, select the DEMO product, review the proposal, then separately confirm. Check Purchase Orders and the captured email. No external email is sent with the default configuration. Demo offers expire under the same 48-hour freshness rule as other offers; use a fresh isolated `python scripts/smoke_demo.py` for a repeatable demo without altering your catalog.
+The original Streamlit interface remains available as a fallback: `python scripts/run.py` on **http://127.0.0.1:8501**.
+
+For the first purchase, open **Find a product**, keep the guided form, choose a category, quantity 1, a budget such as 3000 TND and a test address such as student@example.com. Find options, choose a product, review the exact proposal, then separately confirm. Check **Orders** and the captured email. No external email is sent with the default configuration. Demo offers expire under the same 48-hour freshness rule as other offers; use a fresh isolated `python scripts/smoke_demo.py` for a repeatable demo without altering your catalog.
 
 Get your own funded OpenAI API key only for English/French natural-language extraction. Get your own LangSmith key only for optional tracing. Gmail is optional: use your own sender account/app password and explicit recipient allowlist as explained in `.env.example`; never share credentials in Git, issues, screenshots or chat. A teammate's keys and local `.env` are not supplied by this repository.
 
-On Linux/macOS use `python3 -m venv .venv` and `source .venv/bin/activate`, then the equivalent Python commands above and `cp .env.example .env` for first setup.
+On Linux/macOS use `python3 -m venv .venv` and `source .venv/bin/activate`, then the equivalent Python commands above and `cp .env.example .env` for first setup. The React commands are the same (`cd frontend`, `npm install`, then `python scripts/run_web.py`).
 
 ## Repository map
 
 ```text
 agent/                  LangGraph, extraction prompt, bounded actions
-app/                    Streamlit home, assistant, catalog, orders, monitoring
+frontend/               React + Vite interface: home, assistant, catalog, orders, activity
+app/                    Legacy Streamlit interface (kept as a fallback)
 backend/                FastAPI, schemas, models, trusted application services
 mcp_server/             Six typed tools over genuine MCP stdio
 scraping/               Scrapling collectors, parsing, source policies
@@ -95,8 +101,7 @@ python -m sandbox.seed
 
 This creates three explicitly marked DEMO offers; it does not claim they were scraped. Evaluation fixtures use a separate database. Do not run the seeder if you want a real-data-only development catalog.
 
-In the AI Assistant, enter English or French requests, e.g. `Je veux 2 PC portables Lenovo, 16 Go RAM, SSD 512 Go, budget total 6000 TND.` or `Un réfrigérateur Samsung NoFrost, budget 3500 TND.`
-If OpenAI credits are unavailable, expand **Structured request - no OpenAI credits required**. This is explicit manual input, not a simulated AI response. It runs the same comparison, budget, interrupt, approval, order, and notification workflow.
+In the React interface, open **Find a product**. The guided form works without OpenAI credits and runs the same comparison, budget, interrupt, approval, order, and notification workflow. The **Type a request** tab accepts English or French requests such as `Je veux 2 PC portables Lenovo, 16 Go RAM, SSD 512 Go, budget total 6000 TND.` or `Un réfrigérateur Samsung NoFrost, budget 3500 TND.` and needs a funded OpenAI key.
 Review the best recommendation and alternatives, select a product and quantity, then separately review the exact proposal, total, budget, and recipient. Confirm or reject. Selection does not approve a purchase. A confirmation dialog appears only after the database commit. Purchase history and monitoring are scoped to your browser session.
 
 ## Verified source policy
@@ -222,12 +227,12 @@ Database reset only accepts recognized database filenames directly under the pro
 docker compose up --build
 ```
 
-Includes backend (with MCP subprocess), Streamlit, and Mailpit. SQLite persists in the `catalog` volume. Mailpit UI: http://localhost:8025. All published ports bind localhost. The backend has a health check. Refresh in Docker: `docker compose exec backend python -m scraping.refresh_catalog --retailer spacenet --limit 34`.
+The Compose file still runs the legacy Streamlit interface (with backend, MCP subprocess and Mailpit). SQLite persists in the `catalog` volume. Mailpit UI: http://localhost:8025. All published ports bind localhost. The backend has a health check. Refresh in Docker: `docker compose exec backend python -m scraping.refresh_catalog --retailer spacenet --limit 34`. For the React interface, run `scripts/run_web.py` locally.
 Docker CLI is present in the delivery environment, but the engine was not running; image build and full Compose startup remain unverified.
 
 ## Known limits
 
-Live OpenAI requires funded credits. Retailer access and selectors can change. Exact stock counts, shipping and missing technical details are not invented. Unknown/stale offers are excluded. CPU-equivalence and complex mixed-product baskets require further work. Browser-session identity is lost when Streamlit session state resets; persistent account login is outside this localhost demo. Offline evaluation cannot establish resistance of arbitrary future models or truthfulness of retailer prices. Browser visual automation was unavailable; page rendering and API behavior were tested with Streamlit AppTest and pytest.
+Live OpenAI requires funded credits. Retailer access and selectors can change. Exact stock counts, shipping and missing technical details are not invented. Unknown/stale offers are excluded. CPU-equivalence and complex mixed-product baskets require further work. Browser-session identity is lost when the stored session token is cleared; persistent account login is outside this localhost demo. Offline evaluation cannot establish resistance of arbitrary future models or truthfulness of retailer prices. The React interface was reviewed with Playwright in desktop and mobile viewports, including the guided request, choice, proposal and cancellation flow; the legacy Streamlit pages are covered by AppTest and pytest.
 
 ## Contributions
 
@@ -236,7 +241,7 @@ Implementation, tests, data collection and documentation were generated with Cod
 ## Troubleshooting
 
 - **Port in use / Windows 10048:** stop the duplicate TechStock launcher or the process you own using the required port. Sandbox SMTP uses 1025; Gmail real mode does not start local SMTP. Do not kill unrelated services blindly.
-- **Backend unavailable:** start from the project root using the virtual environment; check `/health` and terminal errors. Port 8000 serves the API, 8501 serves the UI.
+- **Backend unavailable:** start from the project root using the virtual environment; check `/health` and terminal errors. Port 8000 serves the API and 5173 serves the React UI. Override a busy API port with `API_PORT=8010` in `.env`. The legacy Streamlit fallback uses 8501.
 - **No recommendations:** seed the clearly labeled demo offers on a new database, check category/budget/stock and the 48-hour freshness rule. Unknown hardware is not assumed to satisfy a hard requirement.
 - **OpenAI 429 / missing key:** use structured mode or fund/configure your own key. Offline tests do not establish live language accuracy.
 - **Real SMTP rejected:** verify your own app password and exact recipient allowlist locally. Never paste the password into logs or issues. Return to EMAIL_MODE=sandbox for local testing.
