@@ -247,7 +247,12 @@ def get_page_shared(key, fetch, deadline, cancel=None):
             leader = False
     if leader:
         try:
+            observed_at = now()
             page = fetch(_TransferInterest(pending, cancel) if cancel else None)
+            # Every consumer of this transfer must use the same observation
+            # time, including alternate transports that omit response metadata.
+            if isinstance(getattr(page, 'meta', None), dict):
+                page.meta.setdefault('observed_at', observed_at)
         except BaseException as exc:
             pending.future.set_exception(exc)
             raise

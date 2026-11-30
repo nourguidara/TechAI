@@ -1,4 +1,6 @@
-# Delivery verification - 16 November 2026
+# Historical delivery verification - 16 November 2026
+
+This dated record describes the original delivery. The supported interface is now React + Vite; see README.md for current setup. Counts and interface-specific results below are historical, not current release claims.
 
 ## Implemented modules
 

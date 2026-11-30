@@ -11,8 +11,9 @@ from agent.prompts import EXTRACT
 from mcp_server.client import invoke
 
 async def parse_openai(message):
-    model=chat_model(timeout=30)
-    result=await model.with_structured_output(Requirements,include_raw=True,method='function_calling').ainvoke([
+    local = settings.llm_provider == 'ollama'
+    model=chat_model(timeout=60 if local else 30)
+    result=await model.with_structured_output(Requirements,include_raw=True,method='json_schema' if local else 'function_calling').ainvoke([
         ('system',EXTRACT),('human',message)])
     if result['parsed'] is None: raise ValueError('request_extraction_failed')
     usage=result['raw'].usage_metadata or {}

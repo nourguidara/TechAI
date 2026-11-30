@@ -52,7 +52,6 @@ eval/pytest-results.xml
 /eval/repository-audit.json
 /eval/publication-*
 # Other credential formats and local tooling
-.streamlit/secrets.toml
 .envrc
 *.pem
 *.key

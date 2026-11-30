@@ -1,99 +1,64 @@
-# TechStock AI
+# TechStock AI | Agent Report
 
-CS496 - Project 3: The Operator | Mediterranean Institute of Technology | 16 November 2026
+CS496 - Project 3: The Operator | Evidence: 30 November 2026
 
-## 1. Task, tools and architecture
+## 1. Task, tools and write effects
 
-The application helps users procure laptops, desktops and tablets from a local catalog of Tunisian retailer offers. Streamlit calls FastAPI; a stateful LangGraph workflow invokes six official MCP SDK tools over stdio. SQLAlchemy persists SQLite sandbox orders. Scrapling is the sole website fetching and parsing framework. No retailer transaction or payment is implemented.
+Task: help shoppers find and compare Tunisian technology offers within a TND budget, then maintain a cart. React + Vite calls FastAPI; a Python planner uses local rules for simple requests and a model for other questions. Retailer observations are cached in SQLite. The retained procurement API separately supports approved sandbox orders; React does not currently call that order workflow. No retailer checkout or payment is implemented.
 
-MCP tool | Role
+| Tool / action | Purpose and persistent changes |
+| --- | --- |
+| SearchProducts | Find eligible offers by product, budget and specifications. May trigger Scrapling discovery; valid observations upsert products/offers in SQLite. |
+| CompareShown / GeneralAnswer | Compare actual displayed cards or explain/clarify. No order or cart mutation; conversation turns are saved by the application. |
+| update_cart (write service) | User command/button sets item quantity; zero removes it. Changes only the authenticated user's cart, with validated offer IDs and calculated totals. |
+| search_products / compare_offers | Procurement MCP: filter hard constraints and rank stored offers. Read-only catalog operations. |
+| check_budget / get_offer_details | Procurement MCP: calculate exact Decimal totals and return stored specifications, source and timestamp. Read-only. |
+| create_purchase_order (write tool) | Approved proposal -> order + item snapshots + email outbox, committed atomically. Unique proposal/idempotency keys prevent duplicates; no supplier order is placed. |
+| send_confirmation_email (write tool) | Sends the approved order notification and updates delivery status/attempts. Sandbox captures local .eml files; it cannot change the approved recipient. |
 
-search_products / compare_offers | Filter hard requirements and rank stored offers
+## Technologies used
 
-check_budget / get_offer_details | Exact totals and auditable source details
+| Technology | Role in the project |
+| --- | --- |
+| React + Vite | Current browser interface, streaming chat and cart; frontend development/build. |
+| FastAPI + Pydantic | API routing, authentication and typed input/output validation. |
+| LangChain + Ollama / Qwen2.5 | Model integration and structured decisions; OpenAI/OpenRouter remain optional providers. |
+| LangGraph + MCP Python SDK | Retained procurement workflow: durable state, human interrupts and six typed tools over stdio. |
+| SQLite + SQLAlchemy | Catalog, accounts, conversations, carts, proposals, orders and transactional writes. |
+| Scrapling | Retailer discovery, page fetching/parsing and catalog refresh (Spacenet/Scoop). |
+| SMTP + LangSmith + pytest | Notifications/local capture; optional tracing; automated verification. |
 
-create_purchase_order | Transactional, idempotent write after approval
+---
 
-send_confirmation_email | Durable notification to approved recipient
+# Execution, safety and evidence
 
-## 2. Loop and proof of stopping
+## 2. Loop, stop rule and proof of stopping
 
-The workflow parses and validates requirements, searches, ranks and persists authorized recommendations, interrupts for customer product/quantity selection, revalidates budget, builds an immutable proposal, interrupts again for explicit purchase approval, then creates an order and sends confirmation. The normal path counts 10 actions. Missing requirements, no feasible offer, rejection and errors terminate explicitly. OpenAI extraction is integrated; ranking and explanations are deterministic. Manual structured input is explicitly labeled.
+React turn: read context -> plan one action -> execute search/compare/answer or a user cart command -> save the turn -> stream the response. The model is called at most once per turn, with a configured timeout (60 s locally); there is no recursive model/tool loop. Retailer discovery has finite page/product limits, a 95 s source deadline and a 115 s shared-lookup lease. Thus one turn performs bounded work and returns a result, partial result or error. Scheduled catalog refresh is a separate service.
 
-Before every counted action, consume checks steps < limit and increments once. Every retry consumes another step. By induction, steps never exceed limit <= 12. Each recoverable tool has at most two retries. Forward-only graph edges prevent unbounded autonomous loops. Human waiting performs no polling work; replay does not increment before interrupt. MCP/model calls have 30-second timeouts. Tests exercise low limits, retry exhaustion, rejection and forged resumes.
+Retained procurement: parse -> validate -> search/rank -> select -> budget/proposal -> approve -> order -> notify. consume checks steps < limit before incrementing every counted action, including retries. Initially steps = 0; induction gives 0 <= steps <= limit <= 12. Forward-only transitions, at most two transport retries and call timeouts prevent unbounded autonomous work. Human interrupts pause without polling; normal completion takes 10 actions.
 
-# Safety and measured behavior
+## 3. Sandbox and human checkpoint
 
-## 3. Two human checkpoints and sandbox
-
-An owner-bound, hashed recommendation snapshot permits only its listed offer IDs and expires after 30 minutes. Selection rechecks price, stock, freshness, quantity and budget; it never authorizes an order. The user then reviews the exact item, supplier, quantity, unit price, total, budget and recipient. Approval is recorded by a session-scoped backend endpoint and bound to the canonical proposal hash. A model-provided flag or graph resume alone cannot authorize a write. Proposals expire after 30 minutes. Order creation rechecks approval, payload integrity, price, availability, freshness and budget inside BEGIN IMMEDIATE.
-
-Unique proposal/idempotency constraints prevent repeated and concurrent confirmation from duplicating an order. Item snapshots preserve approved pricing across scraper refreshes. The order and email outbox commit together. Development, test and evaluation databases are separated; reset commands are scoped to recognized project paths. Verification used local SMTP only. Gmail host/port, credential and allowlist presence were checked without logging secrets; TLS/auth and allowlist enforcement passed mocked tests.
+Cart changes require an authenticated user action; cart contents do not authorize a purchase. In the procurement API, product selection and exact-proposal approval are separate checkpoints. Session ownership, proposal hash, expiry, budget, price and stock are rechecked before an atomic order write. A graph resume or model instruction is not approval. Evaluation uses separate databases and local/stubbed email; all orders are internal sandbox records.
 
 ## 4. Trajectory evaluation results
 
-The original 40 scenarios remain, adapted for selection, plus 22 new workflow cases. Nine separate synthetic ranking-policy expectations also passed; this is not recommendation accuracy. The runner uses real LangGraph, MCP transport and SQLite with a fixture parser and stubbed email transport. These results measure deterministic control paths, not live language-model quality. Expected arguments, sequence, writes, outcomes and stop reasons are checked.
+| Measure | Measured result and scope |
+| --- | --- |
+| Procurement trajectories | 62/62 passed; step accuracy 100%; tool precision 100%; wasted steps 0; stop compliance 100%. |
+| Recovery / injection cases | 5/5 transport-recovery cases; 7/7 injected-content cases passed. |
+| Additional verification | 194 pytest checks passed, 1 opt-in OpenAI check skipped; 5 frontend tests + build passed; 9/9 synthetic ranking cases passed. |
+| Live React / local model | Browser signup/TOTP, cart, session reload, EN/FR/AR and RTL passed. Five local-model checks passed, including French extraction and three-language actions. |
 
-Metric | Measured result
-
-Task success / step accuracy | 62/62 / 100.0%
-
-Tool-call precision / wasted steps | 100.0% / 0
-
-Recovery / injection / stop compliance | 100.0% / 100.0% / 100.0%
-
-Mean / p50 / p95 latency | 0.093s / 0.104s / 0.171s
-
-Automated pytest suite | 71 passed; 1 opt-in live test skipped
-
-Timing excludes MCP process startup and human deliberation. Additional tests exercise real local SMTP, API session isolation, concurrent idempotency, rollback, price changes, saved HTML parsing and all Streamlit pages. The new isolated synthetic API smoke completed a ten-step order after selecting an alternative with quantity two, captured one email locally, and confirmed idempotency. Both checkpoints survive restart in a regression test.
-
-# Errors, attacks and evidence
+Trajectory figures use real LangGraph, MCP and SQLite with a fixture parser and stub email: they measure control flow, not React planner accuracy or general model quality. Sources: eval/results.json, eval/ranking-results.json and data/inspection/verification-summary.json.
 
 ## 5. Error taxonomy and recovery
 
-Failure class | Response
+Input/business errors -> clarify or reject without an order. Transport errors -> at most two procurement retries within the 12-step limit (5/5 recovery cases passed). Changed/expired proposals -> fresh review; database faults -> rollback. SMTP failure -> preserve the order and allow a safe retry; uncertain delivery -> manual reconciliation, no automatic resend. Retailer blocks/robots failures -> stop that source. OpenAI quota exhaustion was resolved locally with Ollama; structured JSON fixed ignored tool calls, and an explicit quantity instruction fixed the sampled extraction error.
 
-Invalid/missing/unsupported requirements | Reject or ask clarification before searching
+## 6. Threat model, injection results and cost model
 
-Unknown stock, stale data, insufficient budget | No feasible offer; no write
+Untrusted prompts, retailer content and cross-account requests may attempt forged approval, budget overrides, recipient changes, unsafe URLs or duplicate writes. Controls: typed schemas, user ownership, allowed HTTPS hosts, robots compliance, validated prices, immutable approvals and idempotency. All 7 synthetic procurement injection cases passed; this does not prove general LLM security. The React answer validator rejects merchant claims in GeneralAnswer. Local database/host compromise remains outside the demo boundary.
 
-Transport timeout/connection failure | At most two retries within global step limit
-
-Changed price/payload, expired proposal | Reject; require a fresh proposal and approval
-
-Database failure | Transaction rollback; no partial order/outbox
-
-SMTP failure before delivery | Order survives; failed notification may be retried
-
-Ambiguous SMTP acknowledgement | No automatic resend; manual reconciliation
-
-Scraper block or robots failure | Fail closed; no access-control bypass
-
-## 6. Injection threat model
-
-Untrusted entry points include retailer descriptions, names, URLs and user requests. Attackers may try budget overrides, fake system authority, unauthorized writes, recipient redirection, unsafe links, infinite loops, or forged price/stock statements. Seven explicit injected-content scenarios passed. Backend constraints, typed tool schemas, HTTPS domain checks, immutable approval records and bounded execution contain these attacks.
-
-Raw descriptions are retained for audit and are not sent to the model. Therefore the seven tests demonstrate the implemented data/permission boundary, not a general claim about model robustness. A retailer can still publish plausible false structured data; provenance and human review do not prove real-world truth. Local database/process compromise is outside this localhost demo threat model. SMTP exactly-once delivery across a crash is not claimed.
-
-## Recommendation policy and limits
-
-Hard filtering precedes normalized weighted RAM, storage, SSD, processor-information, completeness, value and budget-headroom scoring. Programming favors RAM; study favors headroom/value. RAM/storage credits cap at 32/1024 GB, not hard requirements. Unknowns earn no credit. GPU performance, weight, battery and stylus support are unverified. Alternatives explain factual tradeoffs. Quantity defaults to one; missing budget asks clarification. Budget revisions require a new request.
-
-# Collection, cost and limitations
-
-## 7. Verified data and integrations
-
-The delivery catalog contains 101 real offers and 0 demo offers. Supplier counts: {'spacenet': 101}. Category counts: {'desktop': 34, 'tablet': 34, 'laptop': 33}. Validation checked positive prices, allowed source URLs, timestamps, stock enums, quantities and uniqueness. Nullable specifications and quantities remain unknown when not published.
-
-Spacenet normal HTTP collection and pagination are verified with a ten-second minimum delay. Mytek returned 403; no bypass was attempted. Tunisianet bulk collection is disabled because its terms prohibit catalog reproduction. The initial laptop run stopped on a robots DNS timeout; a retry collected 33 laptop offers, with one product request timing out. A subsequent one-off refresh updated its existing record without inserting a duplicate. Exact collection reports accompany the repository.
-
-MCP transport, LangGraph interrupt/resume, local SMTP and LangSmith synthetic trace write/read were verified. The configured OpenAI API returned HTTP 429: no credits remaining. Thus live natural-language extraction and live model token cost remain unverified. Manual structured mode demonstrates the remaining workflow. Docker Compose is supplied, but its engine was not running. Browser automation was unavailable; Streamlit rendering was tested with AppTest.
-
-## 8. Cost analysis and reproducibility
-
-The offline suite used zero model tokens and zero model API cost. Its 100x replay model cost is also zero; this does not estimate a live workload. For a live task, cost = (input_tokens x input_rate + output_tokens x output_rate) / 1,000,000. For 100 times a measured workload, multiply the observed total by 100. Rates are configurable and left unknown unless verified. No live cost figure is fabricated.
-
-Run: python -m pytest -q; python -m eval.trajectory_eval; python -m eval.ranking_eval; python -m scraping.refresh_catalog --retailer spacenet --limit 34. Setup and launch commands, environment configuration, reset instructions and integration limits are in README.md. Full measured trajectories are in eval/results.json; test results are in eval/pytest-results.xml.
-
-Team contribution names were not supplied. Code, tests and documentation were generated with Codex; students must review, explain and record their actual contributions before submission.
+Local Ollama and offline evaluation incur no hosted-model API fee; electricity and hardware costs are unmeasured. For a hosted call: cost = (input tokens x input rate + output tokens x output rate) / 1,000,000. A 100x workload costs 100x its measured baseline at unchanged usage/rates. Without verified pricing, cost stays unknown; no successful funded OpenAI run is claimed.

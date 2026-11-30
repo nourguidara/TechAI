@@ -4,6 +4,8 @@ from backend.config import settings
 
 
 def configured():
+    if settings.llm_provider == 'ollama':
+        return bool(settings.ollama_base_url and settings.ollama_model)
     return bool(settings.openrouter_api_key if settings.llm_provider == 'openrouter' else settings.openai_api_key)
 
 
@@ -11,6 +13,10 @@ def chat_model(timeout=25, *, max_tokens=None):
     if not configured():
         raise ValueError(f'{settings.llm_provider}_key_missing')
     output_limit = {'max_tokens': max_tokens} if max_tokens is not None else {}
+    if settings.llm_provider == 'ollama':
+        return ChatOpenAI(model=settings.ollama_model, api_key='ollama',
+                          base_url=settings.ollama_base_url, timeout=timeout,
+                          max_retries=0, temperature=0, use_responses_api=False, **output_limit)
     if settings.llm_provider == 'openrouter':
         return ChatOpenAI(model='openrouter/free', api_key=settings.openrouter_api_key,
                           base_url='https://openrouter.ai/api/v1', timeout=timeout,

@@ -1,11 +1,13 @@
-# GitHub publication audit - 16 November 2026
+# Repository publication audit
+
+The initial audit below is historical. Current setup and supported interface are documented in README.md; the React-only cleanup removes the earlier UI and planning documents. The updated file lists and example staging commands reflect that cleanup.
 
 ## Intended tracked content
 
-- Application source: agent/, app/, backend/, mcp_server/, scraping/ and sandbox/.
-- Reproduction: scripts/, requirements.txt, pytest.ini, .streamlit/config.toml, Dockerfile, docker-compose.yml, .dockerignore, .env.example, .gitignore and .gitattributes.
+- Application source: agent/, frontend/, backend/, mcp_server/, scraping/ and sandbox/.
+- Reproduction: scripts/, requirements.txt, pytest.ini, Dockerfile, docker-compose.yml, .dockerignore, .env.example, .gitignore and .gitattributes.
 - Tests: tests/ including the minimal documented Spacenet HTML parser fixture; eval/ runners, scenarios and selected historical non-private measurement summaries.
-- Documentation: README.md, CONTRIBUTING.md, verification.md, threat_model.md, errors.md, postmortem.md and this audit.
+- Documentation: README.md, verification.md, threat_model.md, errors.md, postmortem.md and this audit.
 - Academic deliverables: root report.pdf/report.md and project3-operator.pdf (assignment brief). data/.gitkeep creates the runtime directory in a fresh checkout.
 
 No application architecture changes or existing database/secret modifications were needed. Existing recommendation/selection changes are retained. The setup helper now runs from the repository root and stops on failed Python commands.
@@ -22,7 +24,7 @@ No application architecture changes or existing database/secret modifications we
 
 These files are not deleted from the local workspace. Ignore rules alone do not untrack files, so the publication cleanup removes only these exact paths from the Git index. Existing commits remain unchanged and still contain the original artifacts. No force-push or history rewrite is performed.
 
-Other intentional exclusions: .env and secret variants, private key formats, .streamlit/secrets.toml, environments/caches, SQLite/checkpoint files and journals, captured SMTP emails, scraper outputs, logs, IDE files, build outputs and current generated evaluation results. .env.example, academic reports, test fixtures and scenario definitions remain included.
+Other intentional exclusions: .env and secret variants, private key formats, environments/caches, SQLite/checkpoint files and journals, captured SMTP emails, scraper outputs, logs, IDE files, build outputs and current generated evaluation results. .env.example, academic reports, test fixtures and scenario definitions remain included.
 
 ## Security and size review
 
@@ -34,7 +36,7 @@ No intended retained file exceeds 1 MB. The academic assignment brief and root r
 
 ## Verification and limits
 
-Clean-copy verification uses only prospective tracked files plus .env.example, with new databases in a temporary directory and the existing installed Python 3.11 virtual environment. It checks imports, FastAPI routes, database initialization, seeding, pytest (including Streamlit AppTest), both evaluations and the isolated actual local-SMTP demo. Results are recorded in docs/publication-checks.json. No real Gmail email or live OpenAI request is made in this audit.
+Clean-copy verification uses only prospective tracked files plus .env.example, with new databases in a temporary directory and the existing installed Python 3.11 virtual environment. It checks imports, FastAPI routes, database initialization, seeding, pytest and frontend tests, both evaluations and the isolated actual local-SMTP demo. Results are recorded in docs/publication-checks.json. No real Gmail email or live OpenAI request is made in this audit.
 
 The installed pinned environment passes pip check. A new network download/install into a second virtual environment was not repeated; package-index access is needed on teammates' machines. Historical measurements are preserved; this audit records a separate run. Offline policy/control-flow pass rates are not recommendation accuracy. Live OpenAI remains blocked by the previously observed credit limit; Docker engine startup and full browser visual interaction remain unverified.
 
@@ -47,9 +49,9 @@ git status --short
 git diff --check
 git diff --cached --stat
 # Confirm ignored local secrets/databases are absent from git ls-files.
-git add .gitignore .gitattributes .dockerignore .env.example README.md CONTRIBUTING.md docs verification.md
+git add .gitignore .gitattributes .dockerignore .env.example README.md docs verification.md
 # Include the reviewed application upgrade, tests and canonical report:
-git add agent app backend sandbox tests eval/scenarios.json eval/trajectory_eval.py eval/ranking_eval.py eval/ranking_scenarios.json scripts report.md report.pdf
+git add agent frontend backend sandbox tests eval/scenarios.json eval/trajectory_eval.py eval/ranking_eval.py eval/ranking_scenarios.json scripts report.md report.pdf
 git diff --cached --stat
 git diff --cached -- .env.example
 git commit -m "Prepare TechStock AI recommendations and team onboarding"

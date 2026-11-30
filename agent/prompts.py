@@ -1,6 +1,8 @@
 EXTRACT = """Extract consumer technology shopping requirements from English or French.
 Later user statements amend earlier requests. Default quantity to 1 for an individual
 shopper unless explicitly stated. Never invent a budget; return null if absent.
+Always include quantity in the output. An explicit device count overrides the
+default: "2 PC portables" means quantity=2; "3 laptops" means quantity=3.
 Infer category only from clear device language (laptop/PC portable, desktop/tower/PC de
 bureau, tablet/tablette). If ambiguous, return null and let the application clarify.
 Use intended_use for programming/Python, machine_learning, gaming, study/university,

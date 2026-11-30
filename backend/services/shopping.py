@@ -603,7 +603,7 @@ async def fallback_plan(message, previous, shown, language):
         metric = 'gpu' if 'gpu' in text or 'graph' in text else 'price' if 'cheap' in text else 'features'
         return agent.CompareShown(metric=metric), previous, None
     if re.search(r"^(?:what(?:.s| is| are)|why|how (?:do|does|is|are)|explain|tell me about|quelle est|comment|pourquoi|ما الفرق|ما هو|اشرح)\b", text):
-        provider = 'OpenRouter' if settings.llm_provider == 'openrouter' else 'OpenAI'
+        provider = {'openrouter': 'OpenRouter', 'ollama': 'Ollama', 'openai': 'OpenAI'}[settings.llm_provider]
         info = localized(language, f'{provider} is unavailable for an open-ended answer. I can still look up products or compare the cards shown.',
                          f'{provider} est indisponible pour cette explication. Je peux chercher des produits ou comparer les fiches affichées.',
                          f'خدمة {provider} غير متاحة للإجابة العامة الآن. يمكنني البحث عن منتجات أو مقارنة العروض المعروضة.')

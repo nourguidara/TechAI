@@ -11,7 +11,9 @@ from pydantic import Field
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file='.env', extra='ignore')
     database_url: str = 'sqlite:///./data/techstock.db'
-    llm_provider: Literal['openai', 'openrouter'] = 'openai'
+    llm_provider: Literal['openai', 'openrouter', 'ollama'] = 'openai'
+    ollama_base_url: str = 'http://127.0.0.1:11434/v1'
+    ollama_model: str = 'qwen2.5:3b'
     openrouter_api_key: str = ''
     openai_api_key: str = ''
     openai_model: str = 'gpt-4.1-mini'

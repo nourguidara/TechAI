@@ -53,6 +53,12 @@ class GeneralAnswer(BaseModel):
     answer: str = Field(min_length=1, max_length=4000)
 
 
+class LocalShoppingDecision(BaseModel):
+    """Structured alternative for local models that ignore required tool calls."""
+    name: Literal['SearchProducts', 'CompareShown', 'GeneralAnswer']
+    arguments: SearchProducts | CompareShown | GeneralAnswer
+
+
 SYSTEM = """You are a conversational shopping assistant in Tunisia. Select exactly one tool.
 Answer general knowledge, greetings, product education and clarification with GeneralAnswer, in the requested language.
 No merchant-specific facts, available inventory, prices or made-up links in GeneralAnswer.
@@ -173,7 +179,8 @@ def _messages(message, language, previous, history, shown):
 
 def _gateway():
     provider = settings.llm_provider
-    model = settings.openai_model if provider == 'openai' else 'openrouter/free'
+    model = (settings.openai_model if provider == 'openai' else
+             settings.ollama_model if provider == 'ollama' else 'openrouter/free')
     key = (provider, model)
     with _GATEWAY_LOCK:
         if _GATEWAY_STATE.get(key, (0, 0))[1] > monotonic():
@@ -205,7 +212,18 @@ async def choose_tool(message, language, previous, history, shown):
     try:
         with stage('model'):
             async with asyncio.timeout(timeout):
-                result = await model.bind_tools(_TOOLS, tool_choice='required').ainvoke(messages)
+                if settings.llm_provider == 'ollama':
+                    structured = await model.with_structured_output(
+                        LocalShoppingDecision, method='json_schema', include_raw=True,
+                    ).ainvoke(messages)
+                    result = structured['raw']
+                    decision = structured['parsed']
+                    if decision is None:
+                        raise ValueError('Invalid local shopping action')
+                    calls = [{'name': decision.name, 'args': decision.arguments.model_dump(mode='json')}]
+                else:
+                    result = await model.bind_tools(_TOOLS, tool_choice='required').ainvoke(messages)
+                    calls = result.tool_calls
     except (TimeoutError, APIConnectionError):
         _record_gateway(key, transient=True)
         raise
@@ -215,9 +233,9 @@ async def choose_tool(message, language, previous, history, shown):
 
     _record_gateway(key, transient=False)
     model_usage(getattr(result, 'usage_metadata', None))
-    if len(result.tool_calls) != 1:
+    if len(calls) != 1:
         raise ValueError('Expected one shopping action')
-    call = result.tool_calls[0]
+    call = calls[0]
     schema = {tool.__name__: tool for tool in _TOOLS}[call['name']]
     action = schema.model_validate(call['args'])
     if isinstance(action, GeneralAnswer) and _MERCHANT_CLAIM.search(action.answer):
