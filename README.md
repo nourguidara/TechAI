@@ -6,6 +6,14 @@ An AI shopping assistant for technology products in Tunisia. Search retailer off
 
 The assistant checks saved offers first and can collect fresh listings from Spacenet and Scoop. Purchases are completed on retailer websites; adding an item to the cart does not place an order.
 
+## Agent workflow
+
+The diagram shows how retailer data reaches the product catalog and how user requests flow through the React interface, FastAPI, the planner and shopping tools.
+
+[![TechAI agent workflow: retailer data collection, product catalog, request planning, shopping tools and cart responses](docs/images/techai-agent-workflow.png)](docs/images/techai-agent-workflow.png)
+
+Click the diagram to view it at full size.
+
 ## Requirements
 
 - Git and Python 3.11.
