@@ -63,3 +63,6 @@ htmlcov/
 build/
 dist/
 frontend/node_modules/
+
+# Submitted report export
+/report.pdf

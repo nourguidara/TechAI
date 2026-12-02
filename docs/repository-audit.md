@@ -8,7 +8,7 @@ The initial audit below is historical. Current setup and supported interface are
 - Reproduction: scripts/, requirements.txt, pytest.ini, Dockerfile, docker-compose.yml, .dockerignore, .env.example, .gitignore and .gitattributes.
 - Tests: tests/ including the minimal documented Spacenet HTML parser fixture; eval/ runners, scenarios and selected historical non-private measurement summaries.
 - Documentation: README.md, verification.md, threat_model.md, errors.md, postmortem.md and this audit.
-- Academic deliverables: root report.pdf/report.md and project3-operator.pdf (assignment brief). data/.gitkeep creates the runtime directory in a fresh checkout.
+- Academic deliverables: root report.md and project3-operator.pdf (assignment brief). data/.gitkeep creates the runtime directory in a fresh checkout.
 
 No application architecture changes or existing database/secret modifications were needed. Existing recommendation/selection changes are retained. The setup helper now runs from the repository root and stops on failed Python commands.
 
@@ -18,7 +18,7 @@ No application architecture changes or existing database/secret modifications we
 | --- | --- |
 | data/inspection/ | Raw discovery/robots/terms/product HTML captures, roughly 6 MB; not runtime or test dependencies. Minimal parser fixture remains under tests/fixtures/. |
 | tmp/pdfs/ | Generated visual QA previews; not source or academic deliverables. |
-| output/pdf/report.pdf | Generated duplicate of the canonical root report.pdf; report builder recreates it. |
+| output/pdf/ | Generated report exports; removed after submission and not needed to run the application. |
 | data/langsmith-verification.json, eval/langsmith-verification.json | Duplicate private run/project IDs and trace links. Historical success remains documented without these identifiers. |
 | data/smoke-demo.json | Generated synthetic run snapshot; scripts/smoke_demo.py regenerates it. |
 
@@ -51,7 +51,7 @@ git diff --cached --stat
 # Confirm ignored local secrets/databases are absent from git ls-files.
 git add .gitignore .gitattributes .dockerignore .env.example README.md docs verification.md
 # Include the reviewed application upgrade, tests and canonical report:
-git add agent frontend backend sandbox tests eval/scenarios.json eval/trajectory_eval.py eval/ranking_eval.py eval/ranking_scenarios.json scripts report.md report.pdf
+git add agent frontend backend sandbox tests eval/scenarios.json eval/trajectory_eval.py eval/ranking_eval.py eval/ranking_scenarios.json scripts report.md
 git diff --cached --stat
 git diff --cached -- .env.example
 git commit -m "Prepare TechStock AI recommendations and team onboarding"
